@@ -10,51 +10,15 @@ interface SecondaryMarketProps {
   userAddress: string;
 }
 
-interface OrderFillStatus {
-  remaining: string;
-  filled: string;
-  total: string;
-  filledPercent: number;
-  isPartiallyFilled: boolean;
-  statusLabel: 'Partially Filled' | 'Open';
-}
+const POSITIVE_DECIMAL_PATTERN = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i;
 
-/** Computes remaining quantity and partial-fill status for an open order. */
-function getOrderFillStatus(order: Order): OrderFillStatus {
-  const totalNum = parseFloat(order.amount || '0');
-  const filledNum = parseFloat(order.filledAmount || '0');
-  const rawRemaining = order.remainingAmount !== undefined && order.remainingAmount !== ''
-    ? parseFloat(order.remainingAmount)
-    : totalNum - (Number.isFinite(filledNum) ? filledNum : 0);
+const isPositiveFiniteNumber = (value: string): boolean => {
+  const normalizedValue = value.trim();
+  if (!POSITIVE_DECIMAL_PATTERN.test(normalizedValue)) return false;
 
-  const safeTotal = Number.isFinite(totalNum) && totalNum > 0 ? totalNum : 0;
-  const safeFilled = Number.isFinite(filledNum) && filledNum > 0 ? filledNum : 0;
-  const safeRemaining = Number.isFinite(rawRemaining) && rawRemaining >= 0
-    ? rawRemaining
-    : Math.max(0, safeTotal - safeFilled);
-
-  const effectiveFilled = safeFilled > 0
-    ? safeFilled
-    : Math.max(0, safeTotal - safeRemaining);
-
-  const isPartiallyFilled = safeRemaining > 0 && (safeFilled > 0 || (safeTotal > 0 && safeRemaining < safeTotal));
-  const filledPercent = safeTotal > 0
-    ? Math.min(100, Math.max(0, Math.round((effectiveFilled / safeTotal) * 100)))
-    : 0;
-
-  return {
-    remaining: order.remainingAmount !== undefined && order.remainingAmount !== ''
-      ? order.remainingAmount
-      : String(safeRemaining),
-    filled: order.filledAmount !== undefined && order.filledAmount !== ''
-      ? order.filledAmount
-      : String(effectiveFilled),
-    total: order.amount || '0',
-    filledPercent,
-    isPartiallyFilled,
-    statusLabel: isPartiallyFilled ? 'Partially Filled' : 'Open',
-  };
-}
+  const parsedValue = Number(normalizedValue);
+  return Number.isFinite(parsedValue) && parsedValue > 0;
+};
 const QUOTE_CURRENCY = 'USDC';
 const QUOTE_CURRENCY_DECIMALS = 6;
 
@@ -222,11 +186,11 @@ const SecondaryMarket: React.FC<SecondaryMarketProps> = ({ sdk, asset, userAddre
       return;
     }
 
-    if (!price || parseFloat(price) <= 0) {
+    if (!isPositiveFiniteNumber(price)) {
       toast.warning('Invalid Price', 'Please enter a valid price greater than zero.');
       return;
     }
-    if (!amount || parseFloat(amount) <= 0) {
+    if (!isPositiveFiniteNumber(amount)) {
       toast.warning('Invalid Amount', 'Please enter a valid amount greater than zero.');
       return;
     }
